@@ -19,6 +19,7 @@ class Track(BaseModel):
     artist: str = Field(min_length=1, max_length=150)
     title: str = Field(min_length=1, max_length=200)
     album: str = Field(default="", max_length=200)
+    require_album: bool = False
     duration: int = Field(default=0, ge=0, le=86400)
     isrc: str = ""
 
@@ -100,29 +101,48 @@ def _match(t: Track, c: Candidate) -> tuple[int, str]:
     stem = Path(path[-1]).stem
     if not norm(stem).startswith(norm(t.artist) + " "):
         stem = re.sub(r"^\d{1,3}[\s._-]+", "", stem)
-    if versions(stem) != versions(t.artist + " " + t.title):
-        return 0, "Version mismatch"
     artist = norm(t.artist)
+    title = norm(t.title)
     name = norm(stem)
-    if not artist or not norm(t.title):
+    if not artist or not title:
         return 0, "Missing name"
+    folders = [norm(x) for x in path[:-1]]
+    album = norm(t.album)
+    if t.require_album:
+        # Match complete words in one path component, including year-prefixed
+        # album folders and filenames that repeat the album before the title.
+        phrase = f" {album} "
+        in_folder = any(phrase in f" {folder} " for folder in folders)
+        if not album or not (in_folder or phrase in f" {name} "):
+            return 0, "Album mismatch"
+        if phrase in f" {name} ":
+            remaining = f" {name} ".replace(phrase, " ", 1).strip()
+            if f" {title} " in f" {remaining} ":
+                name = remaining
+            elif not in_folder and f" {title} " in phrase:
+                return 0, "Missing independent title"
+    if versions(name) != versions(t.artist + " " + t.title):
+        return 0, "Version mismatch"
     found = f" {artist} " in f" {name} "
     if found:
         name = (" " + name + " ").replace(" " + artist + " ", " ", 1).strip()
+    if t.require_album:
+        found = found or any(f" {artist} " in f" {folder} " for folder in folders)
+        name = re.sub(r"^\d{1,3} +", "", name) if name.endswith(" " + title) else name
 
     def sim(a, b):
         return SequenceMatcher(None, a, b).ratio()
 
     values = [
-        (40, sim(name, norm(t.title))),
-        (30, 1 if found else max([sim(artist, norm(x)) for x in path[:-1]] + [0])),
+        (40, sim(name, title)),
+        (30, 1 if found else max([sim(artist, x) for x in folders] + [0])),
     ]
     if t.duration and c.seconds:
         diff = abs(c.seconds - t.duration)
         if diff > max(8, t.duration * 0.06):
             return 0, "Duration mismatch"
         values.append((20, max(0, 1 - diff / 10)))
-    if t.album and len(path) > 1:
+    if t.album and not t.require_album and len(path) > 1:
         values.append((10, sim(norm(t.album), norm(path[-2]))))
     return round(100 * sum(w * v for w, v in values) / sum(w for w, _ in values)), ""
 
@@ -269,15 +289,17 @@ def validate(path: Path, c: Candidate, t: Track, r: Request):
     )
 
 
+def output_stem(t: Track) -> str:
+    name = safe(t.artist + " - " + t.title)
+    if t.require_album:
+        name += " [" + safe(t.album) + "]"
+    return name
+
+
 def publish(path: Path, root: Path, t: Track, fmt: str):
     root.mkdir(parents=True, exist_ok=True)
     for i in range(1000):
-        target = root / (
-            safe(t.artist + " - " + t.title)
-            + (f" ({i})" if i else "")
-            + "."
-            + fmt.lower()
-        )
+        target = root / (output_stem(t) + (f" ({i})" if i else "") + "." + fmt.lower())
         try:
             dest = target.open("xb")
         except FileExistsError:

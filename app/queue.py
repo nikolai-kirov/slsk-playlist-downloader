@@ -12,9 +12,9 @@ from .music import (
     DownloadProvider,
     Request,
     Track,
+    output_stem,
     publish,
     rank,
-    safe,
     validate,
 )
 from .transport import Offline
@@ -159,7 +159,7 @@ class Queue:
         if not all(shutil.which(x) for x in ["ffmpeg", "ffprobe"]):
             return update("Failed", error="Install FFmpeg and ffprobe on PATH.")
         for fmt in ["FLAC", "MP3"]:
-            existing = root / (safe(t.artist + " - " + t.title) + "." + fmt.lower())
+            existing = root / (output_stem(t) + "." + fmt.lower())
             if (
                 existing.is_file()
                 and not existing.is_symlink()

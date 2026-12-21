@@ -291,6 +291,11 @@ function Workspace({ s }: { s: State }) {
                   ? "CSV"
                   : detect(value) ||
                     "Public YouTube & YouTube Music playlists · One Artist - Title per line"}
+                {!csv && (!value || detect(value) === "Track list") && (
+                  <span className="block">
+                    Optional album filter · Artist - Title album: Album Name
+                  </span>
+                )}
               </small>
               <div className="pair">
                 <label>
@@ -436,7 +441,7 @@ function Workspace({ s }: { s: State }) {
                       {t.title}
                       <small>{t.artist}</small>
                     </span>
-                    {t.album}
+                    {t.album && <span className="truncate">{t.album}</span>}
                     <small>
                       {format} · {quality}
                     </small>
@@ -590,7 +595,9 @@ function Workspace({ s }: { s: State }) {
                     <div className="grow min-w-0">
                       <b>{x.track.title}</b>
                       <small>
-                        {x.track.artist} · {x.settings.format}{" "}
+                        {x.track.artist}
+                        {x.track.album && " · " + x.track.album} ·{" "}
+                        {x.settings.format}{" "}
                         {x.score ? "· " + x.score + "% match" : ""}
                       </small>
                       <small>

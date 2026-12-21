@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-22
+- Added an optional `album:` filter to manual track lists, with album-aware queries, matching and output names.
 
 - Fix premature empty searches by sending the 15-second idle timeout in milliseconds on both attempts.
 

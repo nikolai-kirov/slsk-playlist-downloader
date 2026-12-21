@@ -21,10 +21,19 @@ class PlaylistProvider(Protocol):
     def extract(self, source: Source) -> list[Track]: ...
 
 
-def parse_line(line: str) -> Track:
+def parse_line(line: str, *, manual: bool = False) -> Track:
     artist, sep, title = re.sub(r"^\d+[.)]\s+", "", line).partition(" - ")
     if not sep or not artist.strip() or not title.strip():
         raise ValueError()
+    if manual:
+        parts = re.split(r"\s+album\s*:\s*", title, maxsplit=1, flags=re.I)
+        if len(parts) == 2:
+            title, album = parts
+            if len(album) >= 2 and album[0] == album[-1] == '"':
+                album = album[1:-1].strip()
+            if not title.strip() or not any(c.isalnum() for c in album):
+                raise HTTPException(400, "Use Artist - Title album: Album Name.")
+            return Track(artist=artist, title=title, album=album, require_album=True)
     return Track(artist=artist, title=title)
 
 
@@ -38,7 +47,11 @@ class Local:
                 Track(**{k.strip().lower(): v for k, v in row.items() if k and v})
                 for row in reader
             ]
-        return [parse_line(x.strip()) for x in source.value.splitlines() if x.strip()]
+        return [
+            parse_line(x.strip(), manual=True)
+            for x in source.value.splitlines()
+            if x.strip()
+        ]
 
 
 class Youtube:

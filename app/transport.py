@@ -43,6 +43,16 @@ def show_notices(stream):
                     sys.stdout.flush()
 
 
+def search_query(track: Track) -> str:
+    query = f"{track.artist} {track.title}"
+    if track.require_album:
+        # A title can also be the first word of the album, e.g. Nightmare EP.
+        seen = {word.casefold() for word in query.split()}
+        extra = [word for word in track.album.split() if word.casefold() not in seen]
+        query = " ".join([query, *extra])
+    return query
+
+
 class Soulseek:
     process = None
     client = None
@@ -135,7 +145,7 @@ class Soulseek:
             return False
 
     def search(self, track: Track, request: Request, update):
-        query = f"{track.artist} {track.title}"
+        query = search_query(track)
         yield self._search_once(query, update)
         # The queue requests another batch only if the first had no eligible matches.
         if request.format in ("FLAC", "MP3"):
@@ -296,7 +306,8 @@ class Demo:
         files = [
             Candidate(
                 user="studio" + str(i),
-                filename=f"{track.artist} - {track.title}.{fmt}",
+                filename=(track.album + "/" if track.require_album else "")
+                + f"{track.artist} - {track.title}.{fmt}",
                 size=100000,
                 depth=16,
                 rate=44100,
@@ -306,9 +317,7 @@ class Demo:
             for fmt in ("flac", "mp3")
         ]
 
-        yield SearchBatch(
-            f"{track.artist} {track.title}", files, 0.5, 2, outcome="Simulated"
-        )
+        yield SearchBatch(search_query(track), files, 0.5, 2, outcome="Simulated")
 
     def fetch(self, c, update):
         for i in range(0, 100, 5):

@@ -54,6 +54,7 @@ Wait for the first console to exit before restarting. Closing a tab leaves the q
 
 ### Inputs
 
+- For a strict album filter, enter `dark - nightmare album: nightmare EP`. Each line can have its own filter. The album phrase must appear in a remote folder or filename after punctuation and case normalization. Search details shows album mismatches. Missing album information can exclude valid files. Omit the flag for a broader search. Filtered filenames include the album in brackets to distinguish releases.
 - Paste one Artist - Title per line or import UTF-8 CSV with artist,title headers. Optional album, duration (integer seconds) and isrc columns are supported.
 - For public YouTube and YouTube Music lists, enable YouTube Data API v3 on your Google project, restrict a key to that API and save it under Settings. Requests consume provider quota. Supply a URL with a list parameter. Review inferred artist and title before downloading. Unavailable entries stop extraction with an explanation. Limit 5,000 entries. Private OAuth is pending.
 - Spotify and TIDAL links currently show a CSV alternative. No provider password is required for local lists.

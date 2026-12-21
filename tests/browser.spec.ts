@@ -36,8 +36,9 @@ test("launch, preview, transfer and shutdown", async () => {
     await p.goto(url);
     await p
       .getByLabel("Playlist or tracks")
-      .fill("Luna Vale - Glass Horizon\nOrion Lane - Still Water");
+      .fill("dark - nightmare album: nightmare EP\nOrion Lane - Still Water");
     await p.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(p.getByText("nightmare EP", { exact: true })).toBeVisible();
     await p.getByRole("checkbox").last().uncheck();
     if (process.env.CHROME) await p.screenshot({ path: "/tmp/mdscreen.png" });
     await p.getByText("Start download").click();
@@ -49,7 +50,7 @@ test("launch, preview, transfer and shutdown", async () => {
     await expect(p.getByText("Format mismatch (2)")).toBeVisible();
     await expect(p.getByText("Best match 100%")).toBeVisible();
     await p.getByText("History", { exact: true }).click();
-    await expect(p.getByText("Glass Horizon", { exact: true })).toBeVisible();
+    await expect(p.getByText("nightmare", { exact: true })).toBeVisible();
     await expect(p.getByText("Still Water")).toHaveCount(0);
     await p.setViewportSize({ width: 768, height: 960 });
     await p.getByText("Download", { exact: true }).click();
