@@ -394,3 +394,21 @@ input {
   color: var(--accent);
   font-size: 13px;
 }
+.search-report {
+  padding: 0 22px 10px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.search-report summary {
+  margin: 0;
+}
+.search-report > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+}
+.search-report small {
+  margin: 4px 0;
+}
+.search-report b {
+  color: var(--accent);
+}

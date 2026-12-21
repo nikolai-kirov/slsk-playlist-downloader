@@ -641,6 +641,42 @@ function Workspace({ s }: { s: State }) {
                       )
                     )}
                   </div>
+                  {x.searchProgress && (
+                    <small className="px-5 pb-3">
+                      {x.searchProgress.query} · {x.searchProgress.seconds}s ·{" "}
+                      {x.searchProgress.responses} responses ·{" "}
+                      {x.searchProgress.files} files
+                    </small>
+                  )}
+                  {page !== 2 && !!x.searches?.length && (
+                    <details className="search-report">
+                      <summary>
+                        Search details <ChevronDown />
+                      </summary>
+                      {x.searches.map((report, i) => (
+                        <div key={i}>
+                          <strong>{report.query}</strong>
+                          <small>
+                            {report.outcome} · {report.seconds}s ·{" "}
+                            {report.peers} peers · {report.files} public files ·{" "}
+                            {report.locked} locked
+                          </small>
+                          <div className="flex flex-wrap gap-3">
+                            {Object.entries(report.counts).map(
+                              ([label, count]) => (
+                                <span key={label}>
+                                  {label} ({count})
+                                </span>
+                              ),
+                            )}
+                            {report.best !== null && (
+                              <b>Best match {report.best}%</b>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </details>
+                  )}
                   {x.status === "Awaiting review" &&
                     x.choices.map((c, i) => (
                       <button

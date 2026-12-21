@@ -14,7 +14,7 @@ from uuid import UUID
 
 import httpx
 
-from .music import Candidate, Request, Track
+from .music import Candidate, Request, SearchBatch, Track
 
 
 class Offline(Exception):
@@ -84,7 +84,8 @@ class Soulseek:
             k: v for k, v in os.environ.items() if not k.upper().startswith("SLSKD_")
         }
         env.update({"SLSKD_" + k: str(v) for k, v in options.items()})
-        exe = os.getenv("SLSKD_EXE") or str(Path.cwd() / ".runtime" / "slskd.exe")
+        binary = "slskd.exe" if os.name == "nt" else "linux/slskd"
+        exe = os.getenv("SLSKD_EXE") or str(Path.cwd() / ".runtime" / binary)
         self.process = subprocess.Popen(
             [exe, "--app-dir", str(base)],
             cwd=base,
@@ -134,26 +135,62 @@ class Soulseek:
             return False
 
     def search(self, track: Track, request: Request, update):
+        query = f"{track.artist} {track.title}"
+        yield self._search_once(query, update)
+        # The queue requests another batch only if the first had no eligible matches.
+        if request.format in ("FLAC", "MP3"):
+            update("Searching")
+            yield self._search_once(f"{query} {request.format.lower()}", update)
+
+    def _search_once(self, query, update):
         if not self.online():
             raise Offline()
+        started = time.monotonic()
         result = self.call(
             "POST",
             "searches",
             json={
-                "searchText": track.artist + " " + track.title,
+                "searchText": query,
                 "fileLimit": 500,
                 "responseLimit": 100,
+                "searchTimeout": 15,
             },
         )
         route = "searches/" + str(UUID(result["id"]))
+        finalized = False
+        stopped = False
         try:
-            for _ in range(12):
-                update("Searching")
-                time.sleep(1)
-                if self.call("GET", route)["isComplete"]:
+            # slskd 0.26.2 persists responses together with endedAt, after
+            # isComplete may already have become true. Never read a partial list.
+            for tick in range(36):
+                state = self.call("GET", route)
+                elapsed = round(time.monotonic() - started, 1)
+                update(
+                    "Searching",
+                    searchProgress={
+                        "query": query,
+                        "seconds": elapsed,
+                        "files": state.get("fileCount", 0),
+                        "responses": state.get("responseCount", 0),
+                    },
+                )
+                if state["isComplete"] and state.get("endedAt"):
+                    finalized = True
                     break
+                if not stopped and (elapsed >= 30 or tick >= 30):
+                    self.call("PUT", route)
+                    stopped = True
+                time.sleep(1)
+            if not finalized or "Errored" in state.get("state", ""):
+                return SearchBatch(
+                    query,
+                    [],
+                    elapsed,
+                    0,
+                    outcome="Search failed" if finalized else "Finalization timed out",
+                )
             rows = self.call("GET", route + "/responses")
-            return [
+            files = [
                 Candidate(
                     user=u["username"],
                     filename=f["filename"],
@@ -169,9 +206,18 @@ class Soulseek:
                 for u in rows
                 for f in u["files"]
             ]
+            return SearchBatch(
+                query,
+                files,
+                elapsed,
+                len({u["username"] for u in rows}),
+                sum(u.get("lockedFileCount", 0) for u in rows),
+                "Time limit reached" if stopped else "Complete",
+            )
         finally:
-            with suppress(Exception):
-                self.call("PUT", route)
+            if not finalized and not stopped:
+                with suppress(Exception):
+                    self.call("PUT", route)
             with suppress(Exception):
                 self.call("DELETE", route)
 
@@ -246,7 +292,7 @@ class Demo:
 
     def search(self, track, request, update):
         time.sleep(0.5)
-        return [
+        files = [
             Candidate(
                 user="studio" + str(i),
                 filename=f"{track.artist} - {track.title}.{fmt}",
@@ -258,6 +304,10 @@ class Demo:
             for i in range(2)
             for fmt in ("flac", "mp3")
         ]
+
+        yield SearchBatch(
+            f"{track.artist} {track.title}", files, 0.5, 2, outcome="Simulated"
+        )
 
     def fetch(self, c, update):
         for i in range(0, 100, 5):

@@ -3,6 +3,9 @@ import re
 import shutil
 import subprocess
 import unicodedata
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal, Protocol
@@ -54,9 +57,21 @@ class Candidate(BaseModel):
         return Path(self.filename).suffix[1:].upper()
 
 
+@dataclass
+class SearchBatch:
+    query: str
+    files: list[Candidate]
+    elapsed: float
+    peers: int
+    locked: int = 0
+    outcome: str = "Complete"
+
+
 class DownloadProvider(Protocol):
     def online(self) -> bool: ...
-    def search(self, track: Track, request: Request, update) -> list[Candidate]: ...
+    def search(
+        self, track: Track, request: Request, update
+    ) -> Iterator[SearchBatch]: ...
     def fetch(self, c: Candidate, update) -> Path: ...
 
 
@@ -80,17 +95,17 @@ def versions(s):
     )
 
 
-def confidence(t: Track, c: Candidate) -> int:
+def _match(t: Track, c: Candidate) -> tuple[int, str]:
     path = c.filename.replace("\\", "/").split("/")
     stem = Path(path[-1]).stem
     if not norm(stem).startswith(norm(t.artist) + " "):
         stem = re.sub(r"^\d{1,3}[\s._-]+", "", stem)
     if versions(stem) != versions(t.artist + " " + t.title):
-        return 0
+        return 0, "Version mismatch"
     artist = norm(t.artist)
     name = norm(stem)
     if not artist or not norm(t.title):
-        return 0
+        return 0, "Missing name"
     found = f" {artist} " in f" {name} "
     if found:
         name = (" " + name + " ").replace(" " + artist + " ", " ", 1).strip()
@@ -105,11 +120,15 @@ def confidence(t: Track, c: Candidate) -> int:
     if t.duration and c.seconds:
         diff = abs(c.seconds - t.duration)
         if diff > max(8, t.duration * 0.06):
-            return 0
+            return 0, "Duration mismatch"
         values.append((20, max(0, 1 - diff / 10)))
     if t.album and len(path) > 1:
         values.append((10, sim(norm(t.album), norm(path[-2]))))
-    return round(100 * sum(w * v for w, v in values) / sum(w for w, _ in values))
+    return round(100 * sum(w * v for w, v in values) / sum(w for w, _ in values)), ""
+
+
+def confidence(t: Track, c: Candidate) -> int:
+    return _match(t, c)[0]
 
 
 def eligible(c: Candidate, r: Request, verified=False):
@@ -129,11 +148,29 @@ def eligible(c: Candidate, r: Request, verified=False):
     return True
 
 
-def rank(items: list[Candidate], t: Track, r: Request):
+def rank(
+    items: list[Candidate], t: Track, r: Request
+) -> tuple[list[Candidate], dict[str, int]]:
+    counts = Counter()
+    matches = []
     for c in items:
-        if not eligible(c, r) or len(c.filename) > 1024:
-            continue
-        c.score = confidence(t, c)
+        if c.fmt not in ("FLAC", "MP3") or r.format not in ("Best available", c.fmt):
+            reason = "Format mismatch"
+        elif not 0 < c.size <= r.maximum * 1048576:
+            reason = "File size"
+        elif len(c.filename) > 1024:
+            reason = "Path too long"
+        elif not eligible(c, r):
+            reason = "Quality"
+        else:
+            c.score, reason = _match(t, c)
+            if not reason:
+                if c.score < 75:
+                    reason = "Low confidence"
+                else:
+                    reason = "Auto-match" if c.score >= r.threshold else "Review"
+                    matches.append(c)
+        counts[reason] += 1
 
     def priority(c):
         preferred = (
@@ -151,11 +188,7 @@ def rank(items: list[Candidate], t: Track, r: Request):
             c.speed,
         )
 
-    return sorted(
-        [c for c in items if c.score >= 75 and eligible(c, r)],
-        key=priority,
-        reverse=True,
-    )[:30]
+    return sorted(matches, key=priority, reverse=True)[:30], dict(counts)
 
 
 def safe(name: str) -> str:

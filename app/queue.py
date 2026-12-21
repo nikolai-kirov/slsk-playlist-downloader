@@ -85,14 +85,21 @@ class Queue:
         with self.lock:
             row = self.rows[id]
             if action == "cancel" and row["status"] not in TERMINAL:
-                self.save(row, status="Cancelled", speed=0)
+                self.save(row, status="Cancelled", speed=0, searchProgress=None)
             elif action == "retry" and row["status"] in {
                 "Failed",
                 "Unavailable",
                 "Cancelled",
             }:
                 self.save(
-                    row, status="Pending", error="", progress=0, chosen=None, choices=[]
+                    row,
+                    status="Pending",
+                    error="",
+                    progress=0,
+                    chosen=None,
+                    choices=[],
+                    searches=[],
+                    searchProgress=None,
                 )
             elif (
                 action == "choose"
@@ -127,10 +134,11 @@ class Queue:
                 continue
             except Exception as exc:
                 with self.lock:
-                    if row["status"] != "Cancelled":
+                    if row["status"] not in ("Cancelled", "Pending"):
                         self.save(
                             row,
                             status="Failed",
+                            searchProgress=None,
                             speed=0,
                             error="Check Soulseek connection and credentials."
                             if isinstance(exc, Offline)
@@ -176,14 +184,35 @@ class Queue:
         if row.get("chosen"):
             items = [Candidate(**row["chosen"])]
         else:
-            items = self.provider.search(t, r, update)
-            update("Matching")
-            items = rank(items, t, r)
-            if not items:
-                return update(
-                    "Unavailable",
-                    error="No eligible source. Check artist, title and quality.",
+            reports = []
+            update("Searching", searches=[], searchProgress=None)
+            for batch in self.provider.search(t, r, update):
+                items, counts = rank(batch.files, t, r)
+                reports.append(
+                    dict(
+                        query=batch.query,
+                        seconds=batch.elapsed,
+                        peers=batch.peers,
+                        files=len(batch.files),
+                        locked=batch.locked,
+                        outcome=batch.outcome,
+                        counts=counts,
+                        best=items[0].score if items else None,
+                    )
                 )
+                update("Matching", searches=reports.copy(), searchProgress=None)
+                if batch.outcome in ("Search failed", "Finalization timed out"):
+                    return update("Failed", error=batch.outcome + ". Retry the search.")
+                if items:
+                    break
+            else:
+                if any(x["files"] for x in reports):
+                    reason = "No files passed the filters. See search details."
+                elif any(x["locked"] for x in reports):
+                    reason = "Only locked files returned."
+                else:
+                    reason = "No files returned by the search service."
+                return update("Unavailable", error=reason)
             if items[0].score < r.threshold:
                 return update(
                     "Awaiting review", choices=[c.model_dump() for c in items]

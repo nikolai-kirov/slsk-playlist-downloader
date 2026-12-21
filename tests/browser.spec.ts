@@ -45,8 +45,11 @@ test("launch, preview, transfer and shutdown", async () => {
     await expect(p.getByText("Completed", { exact: true })).toBeVisible({
       timeout: 10000,
     });
+    await p.getByText("Search details").click();
+    await expect(p.getByText("Format mismatch (2)")).toBeVisible();
+    await expect(p.getByText("Best match 100%")).toBeVisible();
     await p.getByText("History", { exact: true }).click();
-    await expect(p.getByText("Glass Horizon")).toBeVisible();
+    await expect(p.getByText("Glass Horizon", { exact: true })).toBeVisible();
     await expect(p.getByText("Still Water")).toHaveCount(0);
     await p.setViewportSize({ width: 768, height: 960 });
     await p.getByText("Download", { exact: true }).click();

@@ -27,6 +27,22 @@ export type Row = {
   path?: string;
   date: string;
   settings: { format: string };
+  searchProgress?: {
+    query: string;
+    seconds: number;
+    responses: number;
+    files: number;
+  } | null;
+  searches?: {
+    query: string;
+    seconds: number;
+    peers: number;
+    files: number;
+    locked: number;
+    outcome: string;
+    counts: Record<string, number>;
+    best: number | null;
+  }[];
   choices: { filename: string; score: number; user: string }[];
 };
 export type State = {

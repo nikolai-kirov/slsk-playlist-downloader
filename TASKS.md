@@ -1,13 +1,14 @@
 # Implementation status · 2026-12-21
 
 ## Completed and checked locally
+- [x] Search finalization, conditional format retry, and per-attempt diagnostics with synthetic Rituel fixtures. Live peer verification remains pending.
 - [x] Phase 0 research, architecture decision and roadmap. Upstream links are in ARCHITECTURE.md.
 - [x] React build, desktop and tablet Chromium inspection, isolated demo preview through history, second-launch reuse and stop.
 - [x] Manual lists and CSV, basic matching and version checks, FLAC and MP3 synthetic decode, exclusive publication, exact-name skip and queue recovery.
 - [x] Real Linux x64 slskd 0.26.2 offline startup, authenticated server state, invalid-key rejection and shutdown.
 - [x] Mocked search, transfer, cancellation and YouTube pagination. API origin checks, JSON report and M3U8 routes.
 
-Latest Linux run passed 19 pytest cases, 1 Vitest test and 1 Playwright scenario. Starlette warns about the httpx test client transition. No live peer data or personal credentials were used.
+Latest Linux run passed 22 pytest cases, 1 Vitest test and 1 Playwright scenario. Starlette warns about the httpx test client transition. No live peer data or personal credentials were used.
 
 ## In progress
 - [ ] Phase 1 acceptance on Windows 11 x64. Exercise PowerShell scripts, browser launch, folder dialog, keyring, login and peer availability. Test a known authorized track with an independent authorized peer. Compare byte counters, cancellation, retry, on-disk quality and daemon exit. Confirm loopback-only administration and explicit shares.

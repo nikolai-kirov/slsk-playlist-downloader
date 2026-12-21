@@ -2,6 +2,21 @@
 
 Local Windows-first music downloader, development preview 0.1. Use only material you are authorized to download or share. This repository does not include music or provider credentials.
 
+## Install on Linux
+
+Use Bash on a glibc-based x86_64 or ARM64 system. Install Node.js 24 LTS with npm, uv, FFmpeg (including ffprobe), curl, unzip and coreutils. For live credentials, unlock a Secret Service keyring such as GNOME Keyring in your desktop session. Enter an absolute download path in Settings. The native folder picker is Windows-only.
+
+From the project directory, run:
+
+```bash
+./scripts/install.sh
+./scripts/start.sh --demo
+```
+
+The installer syncs Python 3.13, builds the UI and verifies the Linux slskd release before extracting it under .runtime/linux. Stop with Ctrl+C or run `./scripts/stop.sh` from another terminal. Then run `./scripts/start.sh` for normal operation. Add `--no-browser` to print the local URL without opening it.
+
+Use `./scripts/dev.sh` for demo mode with frontend build watch and `./scripts/test.sh` for the full suite. The test script installs Playwright Chromium unless CHROME points to an existing compatible executable.
+
 ## Install on Windows 11 x64
 
 Install Node.js 24 LTS with npm, uv and a current FFmpeg build with ffprobe and MP3 encoding on PATH. For example, from PowerShell with Windows Package Manager:
@@ -48,6 +63,8 @@ Wait for the first console to exit before restarting. Closing a tab leaves the q
 Run .\scripts\dev.ps1 for demo mode with Vite build watch. Refresh after UI edits. Restart for Python changes. .\scripts\test.ps1 builds and runs pytest, Vitest and Playwright Chromium with synthetic files and temporary state. It includes a real offline daemon test using SLSKD_EXE. Only this test requires slskd. For direct development use npm ci, npm run build, uv sync --locked --python 3.13 and uv run python -m app.server --demo. Environment overrides are process variables, not an automatically loaded .env file.
 
 ## Troubleshooting and limits
+
+- Expand **Search details** in Queue or History after a new search to compare attempts, public and locked file counts, and rejection reasons. Retry older unavailable rows to generate a report. A FLAC or MP3 request with no eligible match gets one additional search with the format appended.
 
 - Check the printed URL if the browser did not open. State defaults to %USERPROFILE%\.music-downloader. MUSIC_HOME overrides it. Use a private local directory. Shutdown before backing up history.sqlite. Secrets are separate.
 - Disconnected after saving settings? Verify .runtime\slskd.exe, Windows Credential Manager, credentials, firewall, peer port and other logins. Save settings to restart the managed child. SLSKD_EXE accepts an absolute executable override. No secrets are needed for demo.
