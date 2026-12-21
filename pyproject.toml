@@ -1,0 +1,19 @@
+[project]
+name = "music-downloader"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "filelock>=4.7.0",
+    "httpx>=0.29.0",
+    "keyring>=25.7.0",
+    "mutagen>=1.48.1",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
