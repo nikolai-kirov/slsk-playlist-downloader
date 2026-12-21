@@ -153,7 +153,8 @@ class Soulseek:
                 "searchText": query,
                 "fileLimit": 500,
                 "responseLimit": 100,
-                "searchTimeout": 15,
+                # slskd forwards this directly to Soulseek.NET in milliseconds.
+                "searchTimeout": 15_000,
             },
         )
         route = "searches/" + str(UUID(result["id"]))

@@ -28,3 +28,5 @@ A private temporary directory per daemon session separates partial transfers fro
 ## Search timing · 2026-12-22
 
 In [slskd 0.26.2 SearchService](https://github.com/slskd/slskd/blob/0.26.2/src/slskd/Search/SearchService.cs), counts update before peer files are persisted. Wait for isComplete and endedAt before reading responses. Use a 15-second idle timeout and request cancellation after about 30 seconds, allowing five more polls to finalize. A stalled finalization is a failed attempt. Retry a completed search with the format appended only when no candidate reaches review and a specific format is selected. Persist aggregate diagnostics per attempt without an additional copy of peer names or remote paths.
+
+The [slskd request mapper](https://github.com/slskd/slskd/blob/0.26.2/src/slskd/Search/API/DTO/SearchRequest.cs#L114) forwards searchTimeout unchanged despite the seconds label in its comment. [Soulseek.NET 10.0.2](https://github.com/jpdillingham/Soulseek.NET/blob/10.0.2/src/Options/SearchOptions.cs#L53) uses milliseconds. Send 15,000 on each attempt. The local polling deadline remains in seconds.

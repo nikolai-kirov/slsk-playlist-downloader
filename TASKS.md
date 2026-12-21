@@ -1,6 +1,7 @@
 # Implementation status · 2026-12-21
 
 ## Completed and checked locally
+- [x] Verify search timeout units in Soulseek.NET 10.0.2 and assert the 15,000 ms payload for both queries.
 - [x] Search finalization, conditional format retry, and per-attempt diagnostics with synthetic Rituel fixtures. Live peer verification remains pending.
 - [x] Phase 0 research, architecture decision and roadmap. Upstream links are in ARCHITECTURE.md.
 - [x] React build, desktop and tablet Chromium inspection, isolated demo preview through history, second-launch reuse and stop.

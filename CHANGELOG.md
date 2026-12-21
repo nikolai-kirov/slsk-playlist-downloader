@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- Fix premature empty searches by sending the 15-second idle timeout in milliseconds on both attempts.
+
 - Wait for finalized slskd results, retry empty matches once with the selected format, and show search details in Queue and History.
 
 ## 0.1.0 development preview · 2026-12-21

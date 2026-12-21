@@ -103,6 +103,7 @@ def test_wait_for_persisted_results(tmp_path, monkeypatch):
         if path == "server":
             return {"isLoggedIn": True}
         if path == "searches":
+            assert options["json"]["searchTimeout"] == 15_000
             queries.append(options["json"]["searchText"])
             return {"id": str(uuid4())}
         if path.endswith("/responses"):
@@ -152,6 +153,7 @@ def test_search_retry_and_diagnostics(tmp_path, monkeypatch, timeout):
         if path == "server":
             return {"isLoggedIn": True}
         if path == "searches":
+            assert options["json"]["searchTimeout"] == 15_000
             queries.append(options["json"]["searchText"])
             return {"id": str(uuid4())}
         if path.endswith("/responses"):
