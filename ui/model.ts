@@ -31,7 +31,8 @@ export type Row = {
   verified?: string;
   path?: string;
   date: string;
-  settings: { format: string };
+  savedFormat?: string;
+  settings: { format: string; quality: string };
   searchProgress?: {
     query: string;
     seconds: number;
@@ -46,9 +47,21 @@ export type Row = {
     locked: number;
     outcome: string;
     counts: Record<string, number>;
+    formats?: Record<string, number>;
     best: number | null;
   }[];
-  choices: { filename: string; score: number; user: string }[];
+  choices: {
+    filename: string;
+    score: number;
+    user: string;
+    format?: string;
+    reasons?: string[];
+    size: number;
+    seconds: number;
+    depth: number;
+    rate: number;
+    bitrate: number;
+  }[];
 };
 export type State = {
   config: Config;

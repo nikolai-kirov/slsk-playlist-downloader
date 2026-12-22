@@ -2,6 +2,7 @@ import json
 import shutil
 import threading
 import uuid
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -12,9 +13,11 @@ from .music import (
     DownloadProvider,
     Request,
     Track,
+    approved_request,
     output_stem,
     publish,
     rank,
+    review_choices,
     validate,
 )
 from .transport import Offline
@@ -86,6 +89,10 @@ class Queue:
             row = self.rows[id]
             if action == "cancel" and row["status"] not in TERMINAL:
                 self.save(row, status="Cancelled", speed=0, searchProgress=None)
+            elif action == "skip" and row["status"] == "Awaiting review":
+                self.save(
+                    row, status="Unavailable", choices=[], error="Skipped after review."
+                )
             elif action == "retry" and row["status"] in {
                 "Failed",
                 "Unavailable",
@@ -106,7 +113,13 @@ class Queue:
                 and row["status"] == "Awaiting review"
                 and 0 <= index < len(row["choices"])
             ):
-                self.save(row, status="Pending", chosen=row["choices"][index])
+                self.save(
+                    row,
+                    status="Pending",
+                    chosen=row["choices"][index],
+                    choices=[],
+                    error="",
+                )
             else:
                 raise ValueError()
 
@@ -181,12 +194,44 @@ class Queue:
                 return update(
                     "Already exists", 100, path=str(existing), verified=quality
                 )
+        files = []
+
+        def review(message):
+            choices = review_choices(files, t, r)
+            if not choices:
+                message += " No supported files within size and path limits."
+            return update(
+                "Awaiting review", choices=choices, error=message, searchProgress=None
+            )
+
         if row.get("chosen"):
             items = [Candidate(**row["chosen"])]
+            r = approved_request(items[0], r)
+            if "Duration mismatch" in row["chosen"].get("reasons", []):
+                t = t.model_copy(update={"duration": items[0].seconds})
         else:
             reports = []
             update("Searching", searches=[], searchProgress=None)
-            for batch in self.provider.search(t, r, update):
+            batches = iter(self.provider.search(t, r, update))
+            while True:
+                try:
+                    batch = next(batches)
+                except StopIteration:
+                    if files:
+                        return review("No automatic match.")
+                    reason = (
+                        "Only locked files returned."
+                        if any(x["locked"] for x in reports)
+                        else "No files returned by the search service."
+                    )
+                    return update("Unavailable", error=reason)
+                except Cancel:
+                    raise
+                except Exception:
+                    if files:
+                        return review("The follow-up search failed.")
+                    raise
+                files.extend(batch.files)
                 items, counts = rank(batch.files, t, r)
                 reports.append(
                     dict(
@@ -194,6 +239,14 @@ class Queue:
                         seconds=batch.elapsed,
                         peers=batch.peers,
                         files=len(batch.files),
+                        formats=dict(
+                            Counter(
+                                c.fmt
+                                if c.fmt.isalnum() and len(c.fmt) <= 8
+                                else "Other"
+                                for c in batch.files
+                            )
+                        ),
                         locked=batch.locked,
                         outcome=batch.outcome,
                         counts=counts,
@@ -202,21 +255,13 @@ class Queue:
                 )
                 update("Matching", searches=reports.copy(), searchProgress=None)
                 if batch.outcome in ("Search failed", "Finalization timed out"):
+                    if files:
+                        return review(batch.outcome + ".")
                     return update("Failed", error=batch.outcome + ". Retry the search.")
                 if items:
                     break
-            else:
-                if any(x["files"] for x in reports):
-                    reason = "No files passed the filters. See search details."
-                elif any(x["locked"] for x in reports):
-                    reason = "Only locked files returned."
-                else:
-                    reason = "No files returned by the search service."
-                return update("Unavailable", error=reason)
             if items[0].score < r.threshold:
-                return update(
-                    "Awaiting review", choices=[c.model_dump() for c in items]
-                )
+                return review("No automatic match.")
             items = [c for c in items if c.score >= r.threshold]
         for attempt, c in enumerate(items[:3]):
             update("Queued", score=c.score, source=c.user, size=c.size)
@@ -238,6 +283,7 @@ class Queue:
                     100,
                     path=str(target),
                     verified=quality,
+                    savedFormat=c.fmt,
                     finished=datetime.now().isoformat(timespec="seconds"),
                 )
                 try:
@@ -245,6 +291,11 @@ class Queue:
                 except OSError:
                     pass  # private staging is also cleaned at shutdown
             return
+        if files:
+            attempted = {(c.user, c.filename, c.size) for c in items[:3]}
+            files = [c for c in files if (c.user, c.filename, c.size) not in attempted]
+            if files:
+                return review("Automatic sources failed transfer or validation.")
         update(
             "Failed", error="Sources failed transfer or audio validation. Retry later."
         )

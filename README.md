@@ -67,7 +67,9 @@ Run .\scripts\dev.ps1 for demo mode with Vite build watch. Refresh after UI edit
 
 ## Troubleshooting and limits
 
-- Expand **Search details** in Queue or History after a new search to compare attempts, public and locked file counts, and rejection reasons. Retry older unavailable rows to generate a report. A FLAC or MP3 request with no eligible match gets one additional search with the format appended.
+- When public files are found but none qualifies automatically, the track waits in **Queue → Awaiting review** while other tracks continue. Compare up to 30 unique sources from both attempts. Choose **Use MP3** or **Use FLAC** to accept the listed differences for this track only, or **Skip track** to move it to History. Retry an older Unavailable row to run the new search.
+- Check the artist, album, version, reported quality and duration before approving. For an approved duration mismatch the reported source length becomes the validation target. Full decoding, file-size limits and transport safety checks still apply. Unsupported formats and excessively large or long-path files cannot be selected. Locked-only or empty searches stay Unavailable.
+- Expand **Search details** in Queue or History after a new search to compare attempts, public and locked file counts, returned formats and rejection reasons. Retry older unavailable rows to generate a report. A FLAC or MP3 request with no eligible match gets one additional search with the format appended.
 
 - Check the printed URL if the browser did not open. State defaults to %USERPROFILE%\.music-downloader. MUSIC_HOME overrides it. Use a private local directory. Shutdown before backing up history.sqlite. Secrets are separate.
 - Disconnected after saving settings? Verify .runtime\slskd.exe, Windows Credential Manager, credentials, firewall, peer port and other logins. Save settings to restart the managed child. SLSKD_EXE accepts an absolute executable override. No secrets are needed for demo.

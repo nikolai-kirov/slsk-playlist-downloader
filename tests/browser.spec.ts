@@ -52,6 +52,20 @@ test("launch, preview, transfer and shutdown", async () => {
       .getByLabel("Playlist or tracks")
       .fill("https://youtube.com/playlist?list=PLabcde");
     await expect(p.getByText("Start download")).toBeDisabled();
+    await p.route(
+      "**/api/preview",
+      (route) =>
+        route.fulfill({
+          status: 500,
+          contentType: "text/plain",
+          body: "Internal Server Error",
+        }),
+      { times: 1 },
+    );
+    await p.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(p.getByRole("alert")).toContainText(
+      "Playlist preview failed (HTTP 500)",
+    );
     await p.getByRole("button", { name: "Preview", exact: true }).click();
     await expect(p.getByLabel("Select track 1")).toBeDisabled();
     await expect(p.getByLabel("Select track 2")).not.toBeChecked();
@@ -95,6 +109,40 @@ test("launch, preview, transfer and shutdown", async () => {
     expect(
       await p.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(768);
+    const state = await p.evaluate(async () =>
+      (await fetch("/api/state")).json(),
+    );
+    await p.route("**/api/state", async (route) => {
+      state.rows = [
+        {
+          ...state.rows[0],
+          id: "fixture",
+          status: "Awaiting review",
+          path: null,
+          choices: [
+            {
+              user: "simulated",
+              filename: "Alternative.mp3",
+              size: 5000000,
+              score: 99,
+              format: "MP3",
+              bitrate: 320,
+              reasons: ["Format mismatch"],
+            },
+          ],
+        },
+      ];
+      await route.fulfill({ json: state });
+    });
+    await p.getByRole("button", { name: /^Queue/ }).click();
+    await expect(p.getByText("Format mismatch", { exact: true })).toBeVisible();
+    await expect(p.getByRole("button", { name: "Skip track" })).toBeVisible();
+    await p.route("**/api/control/choose**", (route) =>
+      route.fulfill({ json: null }),
+    );
+    const choice = p.waitForRequest("**/api/control/choose**");
+    await p.getByRole("button", { name: "Use MP3" }).click();
+    expect((await choice).url()).toContain("id=fixture&index=0");
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

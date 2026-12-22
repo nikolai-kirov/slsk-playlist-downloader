@@ -181,7 +181,9 @@ def test_search_retry_and_diagnostics(tmp_path, monkeypatch, timeout):
         assert "timed out" in row["error"]
     else:
         assert queries == ["She Past Away Rituel", "She Past Away Rituel flac"]
-        assert row["status"] == "Unavailable"
+        assert row["status"] == "Awaiting review"
+        assert len(row["choices"]) == 1
+        assert row["choices"][0]["reasons"] == ["Low confidence"]
         assert row["searches"][1]["counts"] == {"Low confidence": 1}
         assert row["searches"][0]["locked"] == 2
     q.db.dispose()

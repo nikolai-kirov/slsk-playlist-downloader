@@ -54,8 +54,16 @@ async function api(url: string, body?: unknown) {
           body: JSON.stringify(body),
         },
   );
-  if (!r.ok) throw Error((await r.json()).detail || "Request failed");
-  return r.status === 204 ? null : r.json();
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => undefined);
+  if (!r.ok || data === undefined) {
+    if (typeof data?.detail === "string") throw Error(data.detail);
+    const action = url === "preview" ? "Playlist preview" : "Request";
+    throw Error(
+      `${action} failed (HTTP ${r.status}). Check the Soundwell server terminal for details.`,
+    );
+  }
+  return data;
 }
 function App() {
   const { data: s, error } = useQuery<State>({
@@ -397,8 +405,7 @@ function Workspace({ s }: { s: State }) {
                   </label>
                 </div>
                 <small>
-                  Strict format matching. No transcoding or lossy fallback for
-                  FLAC.
+                  Other formats require your approval in Queue. No transcoding.
                 </small>
               </details>
               <footer>
@@ -704,7 +711,7 @@ function Workspace({ s }: { s: State }) {
                       <small>
                         {x.track.artist}
                         {x.track.album && " · " + x.track.album} ·{" "}
-                        {x.settings.format}{" "}
+                        {x.savedFormat || x.settings.format}{" "}
                         {x.score ? "· " + x.score + "% match" : ""}
                       </small>
                       <small>
@@ -774,6 +781,14 @@ function Workspace({ s }: { s: State }) {
                             {report.outcome} · {report.seconds}s ·{" "}
                             {report.peers} peers · {report.files} public files ·{" "}
                             {report.locked} locked
+                            {Object.entries(report.formats || {}).map(
+                              ([fmt, count]) => (
+                                <span key={fmt}>
+                                  {" "}
+                                  · {count} {fmt}
+                                </span>
+                              ),
+                            )}
                           </small>
                           <div className="flex flex-wrap gap-3">
                             {Object.entries(report.counts).map(
@@ -791,16 +806,58 @@ function Workspace({ s }: { s: State }) {
                       ))}
                     </details>
                   )}
-                  {x.status === "Awaiting review" &&
-                    x.choices.map((c, i) => (
-                      <button
-                        className="row"
-                        key={i}
-                        onClick={() => control("choose", x, i)}
-                      >
-                        Use {c.score}% · {c.filename} · {c.user}
-                      </button>
-                    ))}
+                  {x.status === "Awaiting review" && (
+                    <div className="px-5 pb-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <strong>
+                          {x.choices.length
+                            ? "Choose a file or skip this track"
+                            : "No selectable files"}
+                        </strong>
+                        <button
+                          disabled={busy}
+                          onClick={() => control("skip", x)}
+                        >
+                          Skip track
+                        </button>
+                      </div>
+                      {!!x.choices.length && (
+                        <small>
+                          Requested {x.settings.format} · {x.settings.quality}
+                          {x.track.duration
+                            ? " · " + x.track.duration + "s"
+                            : ""}
+                          . Choosing a file accepts its listed differences for
+                          this track only. Showing up to 30 sources.
+                        </small>
+                      )}
+                      {x.choices.map((c, i) => (
+                        <div className="row" key={i}>
+                          <div className="grow min-w-0">
+                            <b>{c.filename}</b>
+                            <small>
+                              {c.user} · {c.score}% match ·{" "}
+                              {(c.size / 1048576).toFixed(1)} MiB
+                              {c.seconds ? " · " + c.seconds + "s" : ""}
+                              {c.bitrate ? " · " + c.bitrate + " kbps" : ""}
+                              {c.depth ? " · " + c.depth + " bit" : ""}
+                              {c.rate ? " · " + c.rate + " Hz" : ""}
+                            </small>
+                            <small className="text-amber-300">
+                              {c.reasons?.join(" · ")}
+                            </small>
+                          </div>
+                          <button
+                            className="outline"
+                            disabled={busy}
+                            onClick={() => control("choose", x, i)}
+                          >
+                            Use {c.format || "file"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </section>

@@ -241,58 +241,54 @@ class Youtube:
         failures = []
         partial = []
         expected = 0
-        from yt_dlp.utils import YoutubeDLError
-        from ytmusicapi.exceptions import YTMusicError
-
+        missing = []
         for provider, read in readers:
             try:
                 items, total = read(playlist_id)
-                expected = max(expected, total or 0, len(items))
-                if expected > LIMIT:
-                    raise HTTPException(400, "Split playlists over 5,000 tracks.")
-                rows = []
-                for i, item in enumerate(items, 1):
-                    try:
-                        item = item or {}
-                        position = (
-                            item.get("position") or item.get("playlist_index") or i
-                        )
-                        row = entry(item, position)
-                    except (ValueError, TypeError, AttributeError, KeyError):
-                        row = PlaylistRow(
-                            position=i, title="Unrecognized entry", review=True
-                        )
-                    rows.append(row)
-                if not rows:
-                    continue
-                rows[0].provider = provider
-                if len(rows) == expected:
-                    return rows
-                if len(rows) > len(partial):
-                    partial = rows
             except HTTPException:
-                if not partial or expected > LIMIT:
+                if not partial:
                     raise
-            except (
-                YoutubeDLError,
-                YTMusicError,
-                keyring.errors.KeyringError,
-                httpx.HTTPError,
-                OSError,
-                RuntimeError,
-                ValueError,
-                LookupError,
-                TypeError,
-                AttributeError,
-            ) as exc:
+                continue
+            except ImportError:
+                missing.append(provider)
+                continue
+            except Exception as exc:  # noqa: BLE001 - isolate optional provider failures
                 # Third-party messages can contain URLs or credentials.
                 failures.append(f"{provider} ({type(exc).__name__})")
+                continue
+            expected = max(expected, total or 0, len(items))
+            if expected > LIMIT:
+                raise HTTPException(400, "Split playlists over 5,000 tracks.")
+            rows = []
+            for i, item in enumerate(items, 1):
+                try:
+                    item = item or {}
+                    position = item.get("position") or item.get("playlist_index") or i
+                    row = entry(item, position)
+                except (ValueError, TypeError, AttributeError, KeyError):
+                    row = PlaylistRow(
+                        position=i, title="Unrecognized entry", review=True
+                    )
+                rows.append(row)
+            if not rows:
+                continue
+            rows[0].provider = provider
+            if len(rows) == expected:
+                return rows
+            if len(rows) > len(partial):
+                partial = rows
         if partial:
             partial[0].warning = (
                 f"Incomplete playlist. Received {len(partial)} of {expected} entries. "
                 "Check the order before downloading."
             )
             return partial
+        if missing:
+            raise HTTPException(
+                503,
+                f"Could not load {', '.join(missing)}. Stop Soundwell, run "
+                "uv sync --locked --python 3.13 in the project folder, then restart Soundwell.",
+            )
         raise HTTPException(
             400,
             "No playlist entries could be read. Check the link, public visibility and connection. Private playlists require sign-in, which is not supported."

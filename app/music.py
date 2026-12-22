@@ -212,6 +212,56 @@ def rank(
     return sorted(matches, key=priority, reverse=True)[:30], dict(counts)
 
 
+def review_choices(files: list[Candidate], t: Track, r: Request) -> list[dict]:
+    """Describe manual alternatives without changing automatic ranking."""
+    choices = {}
+    for c in files:
+        if (
+            c.fmt not in ("FLAC", "MP3")
+            or len(c.filename) > 1024
+            or not 0 < c.size <= r.maximum * 1048576
+        ):
+            continue
+        key = (c.user, c.filename, c.size)
+        if key in choices:
+            continue
+        score, mismatch = _match(t, c)
+        reasons = []
+        if r.format not in ("Best available", c.fmt):
+            reasons.append("Format mismatch")
+        elif not eligible(c, r):
+            reasons.append("Quality below minimum")
+        if mismatch:
+            reasons.append(mismatch)
+        elif score < r.threshold:
+            reasons.append("Low confidence")
+        if (
+            t.duration
+            and c.seconds
+            and abs(t.duration - c.seconds) > max(6, t.duration * 0.04)
+            and "Duration mismatch" not in reasons
+        ):
+            reasons.append("Duration mismatch")
+        choices[key] = {
+            **c.model_dump(),
+            "score": score,
+            "format": c.fmt,
+            "reasons": reasons,
+        }
+    return sorted(
+        choices.values(),
+        key=lambda x: (x["score"], x["format"] == "FLAC", x["bitrate"]),
+        reverse=True,
+    )[:30]
+
+
+def approved_request(c: Candidate, r: Request) -> Request:
+    """Apply a user's format or quality exception to one selected file."""
+    if eligible(c, r):
+        return r
+    return r.model_copy(update={"format": c.fmt, "quality": "Best available"})
+
+
 def safe(name: str) -> str:
     value = (
         re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", name).strip(" .")[:80].rstrip(" .")

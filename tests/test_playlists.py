@@ -132,3 +132,28 @@ def test_video_titles(title, channel, expected, review):
 
     row = entry({"title": title, "channel": channel}, 1)
     assert (row.artist, row.title, row.review) == ("Echo", expected, review)
+
+
+def test_missing_reader_returns_repair_instructions(tmp_path):
+    origin = "http://127.0.0.1:8000"
+    with (
+        TestClient(
+            application(tmp_path, False, origin, "test"), base_url=origin
+        ) as client,
+        patch.dict("sys.modules", {"yt_dlp": None, "ytmusicapi": None}),
+    ):
+        response = client.post(
+            "/api/preview", headers={"x-music": "local"}, json={"value": VIDEO}
+        )
+        assert response.status_code == 503
+        assert "uv sync --locked" in response.json()["detail"]
+
+
+def test_music_import_failure_does_not_block_video():
+    with (
+        patch.dict("sys.modules", {"ytmusicapi": None}),
+        patch(
+            "app.providers.video_playlist", return_value=([{"title": "Echo - Rain"}], 1)
+        ),
+    ):
+        assert preview(Source(value=MUSIC))[0].title == "Rain"

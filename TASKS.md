@@ -1,6 +1,8 @@
 # Implementation status · 2026-12-21
 
 ## Completed and checked locally
+- [x] Per-track review before rejecting public results, skip and one-file overrides, returned format counts and persistence. Simulated MP3 alternatives with an empty FLAC retry and synthetic audio.
+- [x] Verified key-free preview through FastAPI on Linux with 12 live entries. Simulated missing libraries return JSON repair guidance. Chromium covers a plain-text server error and successful retry.
 - [x] Key-free YouTube and YouTube Music previews with optional API fallback, editable metadata, partial imports and playlist positions. Simulated coverage includes a 5,000-row fixture.
 - [x] Live public playlist metadata on Linux. Both key-free readers returned the same 12 IDs in order. The YouTube preview took about one second, with four review rows and no unavailable entries.
 - [x] Manual album filter, matching tests and Chromium demo with the Dark / Nightmare EP example. Live album search remains unverified.
@@ -12,7 +14,7 @@
 - [x] Real Linux x64 slskd 0.26.2 offline startup, authenticated server state, invalid-key rejection and shutdown.
 - [x] Mocked search, transfer, cancellation and YouTube pagination. API origin checks, JSON report and M3U8 routes.
 
-Latest Linux run passed 35 pytest cases, 1 Vitest test and 1 Playwright scenario. Offline daemon test skipped because SLSKD_EXE was absent. Starlette warns about the httpx test client transition. No live peer data or personal credentials were used.
+Latest Linux run passed 43 pytest cases, 1 Vitest test and 1 Playwright scenario. Offline daemon test skipped because SLSKD_EXE was absent. Starlette warns about the httpx test client transition. No live peer data or personal credentials were used.
 
 ## In progress
 - [ ] Phase 1 acceptance on Windows 11 x64. Exercise PowerShell scripts, browser launch, folder dialog, keyring, login and peer availability. Test a known authorized track with an independent authorized peer. Compare byte counters, cancellation, retry, on-disk quality and daemon exit. Confirm loopback-only administration and explicit shares.
