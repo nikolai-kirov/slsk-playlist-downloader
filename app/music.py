@@ -22,6 +22,7 @@ class Track(BaseModel):
     require_album: bool = False
     duration: int = Field(default=0, ge=0, le=86400)
     isrc: str = ""
+    position: int | None = Field(default=None, ge=1, le=5000)
 
 
 class Request(BaseModel):

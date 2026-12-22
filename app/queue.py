@@ -68,7 +68,7 @@ class Queue:
                 dict(
                     id=uuid.uuid4().hex,
                     batch=batch,
-                    position=i + 1,
+                    position=t.position or i + 1,
                     root=str(root),
                     track=t.model_dump(),
                     settings=r.model_dump(exclude={"tracks"}),

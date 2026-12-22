@@ -68,6 +68,8 @@ def test_transport(tmp_path, monkeypatch, cancel):
 
 
 def test_pagination(monkeypatch):
+    monkeypatch.setattr("app.providers.music_playlist", lambda _: ([], None))
+    monkeypatch.setattr("app.providers.video_playlist", lambda _: ([], None))
     monkeypatch.setattr("app.providers.keyring.get_password", lambda *_: "fixture")
 
     def get(self, url, params):

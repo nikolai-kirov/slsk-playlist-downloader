@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2026-12-22
+- Correct reversed YouTube credits when the channel confirms the artist, recognize quoted titles with hashtags and strip official lyric video labels. Flag inferred reversals and quoted colon entries for review.
+- Preview public YouTube and YouTube Music links without a key. Added editable track metadata, review and unavailable states, incomplete-list warnings, short-lived preview caching and original playlist positions in queue reports. The configured Data API is an optional fallback.
+- Scope Windows Playwright discovery to tests/ so it skips the Vitest suite.
 - Added an optional `album:` filter to manual track lists, with album-aware queries, matching and output names.
 
 - Fix premature empty searches by sending the 15-second idle timeout in milliseconds on both attempts.

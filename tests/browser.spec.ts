@@ -34,6 +34,43 @@ test("launch, preview, transfer and shutdown", async () => {
     const errors: string[] = [];
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(url);
+    await p.route("**/api/preview", (route) =>
+      route.fulfill({
+        json: [
+          {
+            position: 1,
+            title: "Lost",
+            artist: "",
+            unavailable: true,
+            provider: "Simulated YouTube",
+          },
+          { position: 2, title: "Rain", artist: "Uploader", review: true },
+        ],
+      }),
+    );
+    await p
+      .getByLabel("Playlist or tracks")
+      .fill("https://youtube.com/playlist?list=PLabcde");
+    await expect(p.getByText("Start download")).toBeDisabled();
+    await p.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(p.getByLabel("Select track 1")).toBeDisabled();
+    await expect(p.getByLabel("Select track 2")).not.toBeChecked();
+    await p.getByText("Edit", { exact: true }).click();
+    await p.getByLabel("artist", { exact: true }).fill("Echo");
+    await p.getByText("Done", { exact: true }).click();
+    await p.getByLabel("Select track 2").check();
+    await p.route("**/api/jobs", (route) => route.fulfill({ json: null }));
+    const posted = p.waitForRequest("**/api/jobs");
+    await p.getByText("Start download").click();
+    expect((await posted).postDataJSON().tracks).toMatchObject([
+      { position: 2, artist: "Echo", title: "Rain" },
+    ]);
+    await expect(
+      p.getByRole("heading", { name: "Queue", exact: true }),
+    ).toBeVisible();
+    await p.getByText("Download", { exact: true }).click();
+    await p.unroute("**/api/jobs");
+    await p.unroute("**/api/preview");
     await p
       .getByLabel("Playlist or tracks")
       .fill("dark - nightmare album: nightmare EP\nOrion Lane - Still Water");

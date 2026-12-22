@@ -3,6 +3,11 @@ export type Track = {
   title: string;
   album?: string;
   duration?: number;
+  position?: number;
+  review?: boolean;
+  unavailable?: boolean;
+  warning?: string;
+  provider?: string;
 };
 export type Config = {
   root: string;

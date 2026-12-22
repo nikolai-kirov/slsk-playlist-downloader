@@ -9,5 +9,5 @@ npm.cmd test
 if ($LASTEXITCODE) { exit 1 }
 npx.cmd playwright install chromium
 if ($LASTEXITCODE) { exit 1 }
-npx.cmd playwright test
+npx.cmd playwright test tests/
 exit $LASTEXITCODE

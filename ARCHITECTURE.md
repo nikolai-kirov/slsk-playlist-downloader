@@ -30,3 +30,10 @@ A private temporary directory per daemon session separates partial transfers fro
 In [slskd 0.26.2 SearchService](https://github.com/slskd/slskd/blob/0.26.2/src/slskd/Search/SearchService.cs), counts update before peer files are persisted. Wait for isComplete and endedAt before reading responses. Use a 15-second idle timeout and request cancellation after about 30 seconds, allowing five more polls to finalize. A stalled finalization is a failed attempt. Retry a completed search with the format appended only when no candidate reaches review and a specific format is selected. Persist aggregate diagnostics per attempt without an additional copy of peer names or remote paths.
 
 The [slskd request mapper](https://github.com/slskd/slskd/blob/0.26.2/src/slskd/Search/API/DTO/SearchRequest.cs#L114) forwards searchTimeout unchanged despite the seconds label in its comment. [Soulseek.NET 10.0.2](https://github.com/jpdillingham/Soulseek.NET/blob/10.0.2/src/Options/SearchOptions.cs#L53) uses milliseconds. Send 15,000 on each attempt. The local polling deadline remains in seconds.
+
+
+## Playlist previews · 2026-12-22
+
+Public Music links first use ytmusicapi 1.12.4 for structured metadata. yt-dlp 2026.12.12 reads flat playlists for ordinary YouTube links and as the Music fallback. Only validated IDs reach the readers. The optional official API is tried last. Readers operate on metadata only. Verify unofficial reader behavior and platform terms before release.
+
+Preserve repeated entries and provider positions where available, using returned order otherwise. Try another reader when the reported total exceeds the row count. Keep the longest partial result with a warning instead of merging potentially different lists. A matching count cannot prove completeness. The preview list carries provider and warning information on its first row. The UI caches responses in memory for two minutes and keeps edits separate. Only selected tracks enter the queue.

@@ -82,6 +82,7 @@ function Workspace({ s }: { s: State }) {
     [threshold, setThreshold] = useState(90),
     [maximum, setMax] = useState(200),
     [tracks, setTracks] = useState<Track[]>([]),
+    [edit, setEdit] = useState(-1),
     [skip, exclude] = useState<number[]>([]),
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
@@ -117,7 +118,7 @@ function Workspace({ s }: { s: State }) {
     fail("");
     try {
       await fn();
-      await client.invalidateQueries();
+      await client.invalidateQueries({ queryKey: ["state"] });
     } catch (e) {
       fail((e as Error).message);
     } finally {
@@ -128,6 +129,7 @@ function Workspace({ s }: { s: State }) {
     setValue(v);
     setCsv(name);
     setTracks([]);
+    setEdit(-1);
     exclude([]);
     fail("");
   }
@@ -139,23 +141,54 @@ function Workspace({ s }: { s: State }) {
       ),
     );
   }
+  const linked = !csv && /^https?:\/\//i.test(value.trim());
+  const excluded = new Set(skip);
+  const selected = tracks.filter((_, i) => !excluded.has(i));
+  function invalid(t: Track) {
+    return (
+      !t.title.trim() ||
+      !t.artist.trim() ||
+      t.artist.length > 150 ||
+      t.title.length > 200 ||
+      (t.album?.length || 0) > 200
+    );
+  }
   function start(download: boolean) {
     run(async () => {
-      const items: Track[] = tracks.length
-        ? tracks
-        : await api("preview", { value, csv: !!csv });
-      setTracks(items);
-      if (download) {
-        await api("jobs", {
-          tracks: items.filter((_, i) => !skip.includes(i)),
-          format,
-          quality,
-          maximum,
-          threshold,
+      if (!download || !tracks.length) {
+        const items: Track[] = await client.fetchQuery({
+          queryKey: ["preview", value, !!csv],
+          queryFn: () => api("preview", { value, csv: !!csv }),
+          staleTime: tracks.length ? 0 : 120000,
+          retry: false,
         });
-        navigate(1);
+        setTracks(items);
+        setEdit(-1);
+        exclude(
+          items.flatMap((t, i) =>
+            t.unavailable || t.review || invalid(t) ? [i] : [],
+          ),
+        );
+        if (!download || linked) return;
+        await submit(items);
+      } else {
+        await submit(selected);
       }
     });
+  }
+  async function submit(items: Track[]) {
+    await api("jobs", {
+      tracks: items.map((t) => ({
+        ...t,
+        artist: t.artist.trim(),
+        title: t.title.trim(),
+      })),
+      format,
+      quality,
+      maximum,
+      threshold,
+    });
+    navigate(1);
   }
   const field = (k: keyof Config, label: string) => (
     <label>
@@ -245,6 +278,7 @@ function Workspace({ s }: { s: State }) {
                   Import CSV
                   <input
                     type="file"
+                    disabled={busy}
                     accept=".csv"
                     className="sr-only"
                     onChange={(e) => {
@@ -265,12 +299,16 @@ function Workspace({ s }: { s: State }) {
                       : 1
                   }
                   value={csv || value}
-                  readOnly={!!csv}
+                  readOnly={busy || !!csv}
                   placeholder="Paste a YouTube playlist URL or Artist - Title"
                   onChange={(e) => change(e.target.value)}
                 />
                 {value ? (
-                  <button aria-label="Clear" onClick={() => change("")}>
+                  <button
+                    disabled={busy}
+                    aria-label="Clear"
+                    onClick={() => change("")}
+                  >
                     <X />
                   </button>
                 ) : (
@@ -290,7 +328,7 @@ function Workspace({ s }: { s: State }) {
                 {csv
                   ? "CSV"
                   : detect(value) ||
-                    "Public YouTube & YouTube Music playlists · One Artist - Title per line"}
+                    "Public YouTube & YouTube Music playlists · No API key needed"}
                 {!csv && (!value || detect(value) === "Track list") && (
                   <span className="block">
                     Optional album filter · Artist - Title album: Album Name
@@ -373,13 +411,20 @@ function Workspace({ s }: { s: State }) {
                   className="outline ml-auto"
                 >
                   <Eye />
-                  Preview
+                  {busy
+                    ? "Working…"
+                    : tracks.length
+                      ? "Reload preview"
+                      : "Preview"}
                 </button>
                 <button
                   className="primary"
                   disabled={
                     busy ||
                     !value ||
+                    !s.online ||
+                    (linked && !tracks.length) ||
+                    selected.some(invalid) ||
                     (!!tracks.length && skip.length === tracks.length)
                   }
                   onClick={() => start(true)}
@@ -391,6 +436,7 @@ function Workspace({ s }: { s: State }) {
             </section>
             <div className="flex items-center justify-between">
               <h2>Track preview</h2>
+              <small>{tracks[0]?.provider}</small>
               <small>
                 {tracks.length
                   ? tracks.length -
@@ -422,11 +468,23 @@ function Workspace({ s }: { s: State }) {
               </div>
             ) : (
               <section>
+                {tracks[0]?.warning && (
+                  <div role="alert">{tracks[0].warning}</div>
+                )}
+                {linked && (
+                  <p className="p-4">
+                    {tracks.filter((t) => t.review).length} to review ·{" "}
+                    {tracks.filter((t) => t.unavailable).length} unavailable.
+                    Check uncertain tracks to include them.
+                  </p>
+                )}
                 {tracks.map((t, i) => (
-                  <label key={i} className="row">
+                  <div key={i} className="row">
                     <input
                       type="checkbox"
-                      checked={!skip.includes(i)}
+                      aria-label={"Select track " + (t.position || i + 1)}
+                      disabled={busy || t.unavailable || invalid(t)}
+                      checked={!excluded.has(i)}
                       onChange={() =>
                         exclude(
                           skip.includes(i)
@@ -435,17 +493,66 @@ function Workspace({ s }: { s: State }) {
                         )
                       }
                     />
-                    {i + 1}
+                    {t.position || i + 1}
                     <Music2 />
-                    <span className="grow">
-                      {t.title}
-                      <small>{t.artist}</small>
-                    </span>
-                    {t.album && <span className="truncate">{t.album}</span>}
-                    <small>
-                      {format} · {quality}
-                    </small>
-                  </label>
+                    {edit === i ? (
+                      <div className="grow min-w-0">
+                        {(["artist", "title", "album"] as const).map(
+                          (field) => (
+                            <input
+                              key={field}
+                              aria-label={field}
+                              placeholder={field}
+                              maxLength={field === "artist" ? 150 : 200}
+                              value={t[field] || ""}
+                              onChange={(e) =>
+                                setTracks(
+                                  tracks.map((x, j) =>
+                                    j === i
+                                      ? { ...x, [field]: e.target.value }
+                                      : x,
+                                  ),
+                                )
+                              }
+                            />
+                          ),
+                        )}
+                        {invalid(t) && (
+                          <small>
+                            Enter an artist and title within the length limits.
+                          </small>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <span className="grow">
+                          {t.title}
+                          <small>{t.artist}</small>
+                        </span>
+                        {t.album && <span className="truncate">{t.album}</span>}
+                        <small>
+                          {t.unavailable
+                            ? "Unavailable"
+                            : t.review
+                              ? "Review"
+                              : format + " · " + quality}
+                          {!!t.duration &&
+                            " · " +
+                              Math.floor(t.duration / 60) +
+                              ":" +
+                              String(t.duration % 60).padStart(2, "0")}
+                        </small>
+                      </>
+                    )}
+                    {linked && !t.unavailable && (
+                      <button
+                        disabled={busy}
+                        onClick={() => setEdit(edit === i ? -1 : i)}
+                      >
+                        {edit === i ? "Done" : "Edit"}
+                      </button>
+                    )}
+                  </div>
                 ))}
               </section>
             )}
@@ -499,7 +606,7 @@ function Workspace({ s }: { s: State }) {
                 </div>
                 <h3>Playlist providers</h3>
                 <label>
-                  YouTube Data API key · optional
+                  YouTube Data API key · optional fallback
                   <input
                     type="password"
                     value={youtube}
