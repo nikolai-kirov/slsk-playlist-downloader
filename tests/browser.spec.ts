@@ -7,7 +7,7 @@ test("launch, preview, transfer and shutdown", async () => {
   const options = {
     env: {
       ...process.env,
-      MUSIC_HOME: mkdtempSync(join(tmpdir(), "soundwell-")),
+      MUSIC_HOME: mkdtempSync(join(tmpdir(), "EZslsk-")),
     },
   };
   const server = spawn(

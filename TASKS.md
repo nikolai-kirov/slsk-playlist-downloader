@@ -1,6 +1,8 @@
-# Implementation status · 2026-12-21
+# Implementation status · 2026-12-26
 
 ## Completed and checked locally
+- [x] Package Windows x64 online setup. Windows offline demo smoke test passed with cached dependencies, loopback UI title check and clean shutdown.
+- [x] Rename the app to EZslsk and preserve existing keyring identifiers.
 - [x] Per-track review before rejecting public results, skip and one-file overrides, returned format counts and persistence. Simulated MP3 alternatives with an empty FLAC retry and synthetic audio.
 - [x] Verified key-free preview through FastAPI on Linux with 12 live entries. Simulated missing libraries return JSON repair guidance. Chromium covers a plain-text server error and successful retry.
 - [x] Key-free YouTube and YouTube Music previews with optional API fallback, editable metadata, partial imports and playlist positions. Simulated coverage includes a 5,000-row fixture.
@@ -25,4 +27,4 @@ Latest Linux run passed 43 pytest cases, 1 Vitest test and 1 Playwright scenario
 - [ ] Separate concurrency limits, richer error categories, retry/backoff tests, service restart supervision, crash-safe staging, Windows job ownership, per-playlist progress and scalable delta updates.
 - [ ] V0 evidence, alternative lossless codecs, fallback controls, sample rate preferences, configurable review threshold, richer version matching and manual source browsing.
 - [ ] Library scan and quality/hash/ISRC deduplication, templates, tagging, artwork, long paths, storage totals and folder actions per file.
-- [ ] Setup wizard, defaults, connection diagnostics, logs, accessibility review and packaging review. No installer or EXE yet.
+- [ ] Setup wizard, defaults, connection diagnostics, logs, accessibility review and packaging review. Verify the setup EXE on clean Windows with missing tools, shortcut launch, reinstallation and removal.

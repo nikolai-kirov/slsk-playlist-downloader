@@ -1,4 +1,4 @@
-# Soundwell
+# EZslsk
 
 Local Windows-first music downloader, development preview 0.1. Use only material you are authorized to download or share. This repository does not include music or provider credentials.
 
@@ -17,7 +17,15 @@ The installer syncs Python 3.13, builds the UI and verifies the Linux slskd rele
 
 Use `./scripts/dev.sh` for demo mode with frontend build watch and `./scripts/test.sh` for the full suite. The test script installs Playwright Chromium unless CHROME points to an existing compatible executable.
 
-## Install on Windows 11 x64
+## Windows 11 x64 setup preview
+
+Double-click `release\EZslsk-Setup.exe` on Windows. This unsigned online installer uses WinGet (Microsoft App Installer) to install missing uv and Gyan.FFmpeg for the current user, accepting their package and source agreements. It uses uv to provision Python 3.13 and locked dependencies, verifies the upstream slskd archive and creates Desktop and Start menu shortcuts. Keep the console open while using the app. Stop with Ctrl+C before reinstalling.
+
+Each run creates a separate folder in `%LOCALAPPDATA%\Programs\EZslsk` and redirects the shortcuts. To uninstall, stop the app and remove the two EZslsk shortcuts and the installation folders. Keep any music stored there. Settings and history in `%USERPROFILE%\.music-downloader`, credentials, and shared tools remain.
+
+To build from a local Windows checkout with Node 24 and npm, run `.\scripts\package.ps1`. The output is ignored by Git. Run `.\release\EZslsk-Setup.exe --smoke-test` with tools installed and uv dependencies cached to exercise a temporary offline demo without installing shortcuts or downloading slskd. Review licensing and signing before distribution.
+
+## Developer install on Windows 11 x64
 
 Install Node.js 24 LTS with npm, uv and a current FFmpeg build with ffprobe and MP3 encoding on PATH. For example, from PowerShell with Windows Package Manager:
 
@@ -75,4 +83,4 @@ Run .\scripts\dev.ps1 for demo mode with Vite build watch. Refresh after UI edit
 - Disconnected after saving settings? Verify .runtime\slskd.exe, Windows Credential Manager, credentials, firewall, peer port and other logins. Save settings to restart the managed child. SLSKD_EXE accepts an absolute executable override. No secrets are needed for demo.
 - If validation fails, run ffmpeg -version and ffprobe -version. Check available space, path length and file permissions. No lossy source is converted to lossless. A valid FLAC container cannot prove the original recording was lossless.
 - One active worker, three eligible source attempts, three-minute no-progress timeout. Restart requeues interrupted work from scratch. Exact output-name and quality checks are provisional duplicate detection. Do not rely on complete indexing or crash cleanup. Abrupt termination may leave staging files or an orphan process.
-- Windows installation, Credential Manager and live provider transfers remain unverified. See TASKS.md for the remaining MVP work. Keep both services local. No public deployment or bundled distribution is supported.
+- Clean Windows installation, Credential Manager and live provider transfers remain unverified. See TASKS.md for the remaining MVP work. Keep both services local. No public deployment or bundled distribution is supported.

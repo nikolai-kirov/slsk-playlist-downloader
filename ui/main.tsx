@@ -60,7 +60,7 @@ async function api(url: string, body?: unknown) {
     if (typeof data?.detail === "string") throw Error(data.detail);
     const action = url === "preview" ? "Playlist preview" : "Request";
     throw Error(
-      `${action} failed (HTTP ${r.status}). Check the Soundwell server terminal for details.`,
+      `${action} failed (HTTP ${r.status}). Check the EZslsk server terminal for details.`,
     );
   }
   return data;
@@ -75,8 +75,8 @@ function App() {
     return (
       <main>
         {error
-          ? "Local service unavailable. Restart Soundwell."
-          : "Opening Soundwell…"}
+          ? "Local service unavailable. Restart EZslsk."
+          : "Opening EZslsk…"}
       </main>
     );
   return <Workspace s={s} />;
@@ -221,7 +221,7 @@ function Workspace({ s }: { s: State }) {
       <aside>
         <div className="brand">
           <AudioLines />
-          Soundwell
+          EZslsk
         </div>
         <nav>
           {pages.map((p, i) => {
@@ -263,7 +263,7 @@ function Workspace({ s }: { s: State }) {
                 [
                   "Import a playlist or find individual tracks.",
                   active.length + " active · " + s.rows.length + " total",
-                  "Files saved by Soundwell",
+                  "Files saved by EZslsk",
                   "Past transfers on this device",
                   "Local storage and connections",
                 ][page]

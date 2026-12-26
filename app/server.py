@@ -210,7 +210,7 @@ def application(home: Path, demo: bool, origin: str, token: str):
         if not rows or kind not in {"m3u8", "json"}:
             raise HTTPException(404)
         headers = {
-            "Content-Disposition": f'attachment; filename="soundwell-{batch}.{kind}"'
+            "Content-Disposition": f'attachment; filename="EZslsk-{batch}.{kind}"'
         }
         if kind == "json":
             return JSONResponse(

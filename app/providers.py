@@ -286,8 +286,8 @@ class Youtube:
         if missing:
             raise HTTPException(
                 503,
-                f"Could not load {', '.join(missing)}. Stop Soundwell, run "
-                "uv sync --locked --python 3.13 in the project folder, then restart Soundwell.",
+                f"Could not load {', '.join(missing)}. Stop EZslsk, run "
+                "uv sync --locked --python 3.13 in the project folder, then restart EZslsk.",
             )
         raise HTTPException(
             400,

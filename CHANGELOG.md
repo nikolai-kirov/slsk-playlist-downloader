@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26
+- Add an unsigned Windows x64 setup preview with embedded UI, WinGet dependency checks, locked Python setup, verified slskd download and shortcuts.
+- Renamed Soundwell to EZslsk, including report filenames. Existing credentials and settings remain in place.
+
 ## 2026-12-22
 - Ask before rejecting public search results when automatic matching fails. Queue offers a one-file exception or Skip track. Search details includes format counts and completed rows show the saved format.
 - Load playlist readers independently and show dependency repair instructions when unavailable. The UI now handles non-JSON server errors.
